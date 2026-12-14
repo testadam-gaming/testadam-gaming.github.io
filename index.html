@@ -44,7 +44,12 @@
   .terrain .ridge{ fill:#070b16; }
   .terrain .ridge2{ fill:#03050c; }
   .terrain .rim{ fill:none; stroke:var(--accent); stroke-width:1.2; opacity:.26; transition:stroke .8s; }
-  .vignette{ position:absolute; inset:0; z-index:6; pointer-events:none;
+  /* No z-index here or on .ghost/.stage: the product images use
+     mix-blend-mode:screen, and any stacking context between them and the
+     backdrop would isolate the blend and paint their black background as
+     an opaque rectangle over the ghost word. Layering is by DOM order:
+     vignette, then ghost word, then product. */
+  .vignette{ position:absolute; inset:0; pointer-events:none;
     background:radial-gradient(ellipse 105% 90% at 50% 45%, transparent 55%, rgba(0,0,0,.72) 100%); }
 
   /* ---------- header ---------- */
@@ -66,11 +71,24 @@
   nav .badge.on{ transform:scale(1); }
 
   /* ---------- ghost word + product ---------- */
+  /* The product name sits above the vignette (so it is never dimmed) but
+     below the product image, keeping the depth effect. --ghost-fit is set
+     per slide in JS so longer words (PHANTOM) shrink to fit the viewport
+     instead of clipping off both edges. */
   .ghost{ position:absolute; top:50%; left:50%; transform:translate(-50%,-58%);
-    font-family:Michroma, sans-serif; font-size:clamp(90px, 17.5vw, 300px); letter-spacing:.02em; line-height:1;
-    color:transparent; -webkit-text-stroke:1px rgba(255,255,255,.13); white-space:nowrap; pointer-events:none;
-    text-shadow:0 0 90px var(--glow); transition:text-shadow .9s; }
-  .ghost span{ display:inline-block; animation:ghostIn .9s cubic-bezier(.16,1,.3,1) both; }
+    font-family:Michroma, sans-serif; letter-spacing:.02em; line-height:1;
+    font-size:min(clamp(90px, 17.5vw, 300px), var(--ghost-fit, 17.5vw));
+    white-space:nowrap; pointer-events:none;
+    filter:drop-shadow(0 0 26px var(--glow));
+    filter:drop-shadow(0 0 26px color-mix(in srgb, var(--accent) 60%, transparent))
+           drop-shadow(0 10px 38px rgba(0,0,0,.55)); }
+  .ghost span{ display:inline-block; animation:ghostIn .9s cubic-bezier(.16,1,.3,1) both;
+    background:linear-gradient(180deg, #ffffff 0%, var(--accent) 52%, var(--accent2) 112%);
+    background:linear-gradient(180deg, rgba(255,255,255,.94) 0%,
+      color-mix(in srgb, var(--accent) 90%, transparent) 52%,
+      color-mix(in srgb, var(--accent2) 94%, transparent) 112%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    -webkit-text-stroke:clamp(1.5px, .18vw, 3px) rgba(255,255,255,.65); }
   @keyframes ghostIn{ from{ opacity:0; transform:translateY(46px); } to{ opacity:1; transform:none; } }
 
   .stage{ position:absolute; inset:0; pointer-events:none; }
@@ -109,7 +127,8 @@
   @keyframes chipIn{ from{ opacity:0; } to{ opacity:1; } }
 
   /* ---------- side copy ---------- */
-  .copy{ position:absolute; z-index:10; top:50%; transform:translateY(-50%); width:min(300px, 26vw); }
+  .copy{ position:absolute; z-index:10; top:50%; transform:translateY(-50%); width:min(300px, 26vw);
+    text-shadow:0 2px 20px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.75); }
   .copy.left{ left:var(--pad); }
   .copy.right{ right:var(--pad); text-align:right; }
   .copy .anim{ animation:copyIn .8s cubic-bezier(.16,1,.3,1) both; }
@@ -201,7 +220,7 @@
     .logo{ font-size:16px; }
     .tagline{ display:none; }
     nav button{ padding:9px 8px 10px; font-size:9px; letter-spacing:.12em; }
-    .ghost{ top:32%; font-size:19vw; }
+    .ghost{ top:32%; font-size:min(19vw, var(--ghost-fit, 19vw)); }
     .product{ width:114vw; max-height:48vh; top:34%; }
     .shadow{ bottom:auto; top:50vh; width:60vw; }
     .chip.c1{ top:15%; left:4%; } .chip.c2{ top:23%; right:4%; } .chip.c3{ display:none; }
@@ -240,6 +259,7 @@
       <circle cx="480" cy="640" r="3"/><circle cx="960" cy="680" r="3"/></g>
   </svg>
 
+  <div class="vignette" aria-hidden="true"></div>
   <div class="ghost" id="ghost" aria-hidden="true"></div>
   <div class="shadow" aria-hidden="true"></div>
 
@@ -259,7 +279,6 @@
     <path class="rim" d="M0 210 L120 150 L260 205 L390 120 L540 195 L690 150 L830 215 L980 130 L1130 200 L1270 145 L1440 205"/>
     <path class="ridge2" d="M0 275 L180 225 L360 280 L560 230 L760 285 L960 235 L1160 285 L1330 240 L1440 275 V320 H0 Z"/>
   </svg>
-  <div class="vignette" aria-hidden="true"></div>
 
   <header>
     <div>
@@ -388,6 +407,9 @@ function render(){
     p.classList.toggle("exit", i === prevIdx && i !== idx);
   });
 
+  /* Michroma caps advance ~1.1em each; cap the size so the whole word
+     spans at most ~90vw and never clips at either edge. */
+  $("ghost").style.setProperty("--ghost-fit", (90 / (s.ghost.length * 1.1)).toFixed(2) + "vw");
   $("ghost").innerHTML = s.ghost.split("").map(function(c, i){
     return '<span style="animation-delay:' + (i * 0.055) + 's">' + c + '</span>';
   }).join("");
